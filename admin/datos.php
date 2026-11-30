@@ -1,6 +1,6 @@
 <?php
 // Datos del panel, leídos de la base de datos. Lo incluye panel.php.
-$cotizaciones = $entregas = $garantias = $materiales = [];
+$cotizaciones = $atendidas = $entregas = $garantias = $materiales = [];
 $errorDatos = false;
 
 try {
@@ -8,13 +8,20 @@ try {
     $pdo = conectar();
 
     $cotizaciones = $pdo->query(
-        'SELECT nombre, correo, telefono, mensaje, recibida_en
+        'SELECT id, nombre, correo, telefono, mensaje, recibida_en
          FROM cotizaciones WHERE atendida = 0 ORDER BY recibida_en DESC'
     )->fetchAll();
 
+    $atendidas = $pdo->query(
+        'SELECT id, nombre, correo, telefono, mensaje, recibida_en
+         FROM cotizaciones WHERE atendida = 1 ORDER BY recibida_en DESC LIMIT 50'
+    )->fetchAll();
+
     $entregas = $pdo->query(
-        'SELECT cliente, trabajo, fecha_entrega
-         FROM trabajos WHERE entregado_en IS NULL ORDER BY fecha_entrega'
+        'SELECT t.cliente, t.trabajo, t.fecha_entrega
+         FROM trabajos t LEFT JOIN cotizaciones c ON c.id = t.id_cotizacion
+         WHERE t.entregado_en IS NULL AND (c.id IS NULL OR c.atendida = 1)
+         ORDER BY t.fecha_entrega'
     )->fetchAll();
 
     $garantias = $pdo->query(

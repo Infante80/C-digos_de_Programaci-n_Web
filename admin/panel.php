@@ -31,6 +31,8 @@ $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 // Resultado del último alta de material: se muestra una sola vez
 $aviso = $_SESSION['aviso_material'] ?? null;
 unset($_SESSION['aviso_material']);
+$avisoCot = $_SESSION['aviso_cotizacion'] ?? null;
+unset($_SESSION['aviso_cotizacion']);
 
 // Escapa texto antes de ponerlo en el HTML
 function e(?string $texto): string {
@@ -68,6 +70,61 @@ function estadoGarantia(string $fin): string {
     if ($d < 0)   return etiqueta('mal', 'Vencida');
     if ($d <= 30) return etiqueta('alerta', 'Por vencer');
     return etiqueta('bien', 'Vigente');
+}
+
+// Tarjeta de una cotización. $aviso trae lo capturado si hubo un error al atenderla
+function tarjetaCotizacion(array $c, bool $pendiente, ?array $aviso): void {
+    $id = (int) $c['id'];
+    $previo = ($aviso['datos']['id'] ?? null) === $id ? $aviso['datos'] : null; ?>
+    <article class="cotizacion">
+        <header>
+            <h3><?= e($c['nombre']) ?></h3>
+            <time><?= fecha($c['recibida_en']) ?></time>
+        </header>
+        <p class="contacto">
+            <?php if ($c['telefono']): ?><a href="tel:<?= e($c['telefono']) ?>"><?= e($c['telefono']) ?></a><?php endif; ?>
+            <a href="mailto:<?= e($c['correo']) ?>"><?= e($c['correo']) ?></a>
+        </p>
+        <p class="texto"><?= e($c['mensaje']) ?></p>
+
+        <?php if ($pendiente): ?>
+            <details class="atender" <?= $previo ? 'open' : '' ?>>
+                <summary class="accion">Marcar atendida</summary>
+                <form method="post" action="cotizaciones.php">
+                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                    <input type="hidden" name="id" value="<?= $id ?>">
+                    <input type="hidden" name="atendida" value="1">
+                    <div>
+                        <label for="trabajo-<?= $id ?>">Trabajo a realizar</label>
+                        <input type="text" id="trabajo-<?= $id ?>" name="trabajo" maxlength="150" required
+                               placeholder="Portón corredizo" value="<?= e($previo['trabajo'] ?? '') ?>">
+                    </div>
+                    <div>
+                        <label for="fecha-<?= $id ?>">Fecha de entrega</label>
+                        <input type="date" id="fecha-<?= $id ?>" name="fecha_entrega" required
+                               min="<?= date('Y-m-d') ?>" max="2100-12-31" value="<?= e($previo['fecha_entrega'] ?? '') ?>">
+                    </div>
+                    <button type="submit" class="btn small">Pasar a entregas</button>
+                </form>
+            </details>
+        <?php else: ?>
+            <form method="post" action="cotizaciones.php">
+                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                <input type="hidden" name="id" value="<?= $id ?>">
+                <input type="hidden" name="atendida" value="0">
+                <button type="submit" class="accion">Volver a pendiente</button>
+            </form>
+        <?php endif; ?>
+    </article>
+<?php }
+
+// Aviso de cotizaciones, solo en la sección a la que corresponde
+function avisoCotizacion(?array $aviso, string $seccion): string {
+    if (($aviso['seccion'] ?? '') !== $seccion) {
+        return '';
+    }
+    return '<div class="aviso ' . ($aviso['ok'] ? 'es-ok' : 'es-error') . '" role="status"><p>'
+        . e($aviso['mensaje']) . '</p></div>';
 }
 
 $entregasSemana  = count(array_filter($entregas, fn($t) => diasPara($t['fecha_entrega']) <= 7));
@@ -118,27 +175,26 @@ $materialesAgotados = count(array_filter($materiales, fn($m) => (int) $m['cant_m
 
         <section id="cotizar">
             <h2>Por cotizar</h2>
-            <div class="tabla">
-                <table>
-                    <thead><tr><th>Recibida</th><th>Cliente</th><th>Teléfono</th><th>Correo</th><th>Mensaje</th></tr></thead>
-                    <tbody>
-                    <?= vacia($cotizaciones, 5) ?>
-                    <?php foreach ($cotizaciones as $c): ?>
-                        <tr>
-                            <td><?= fecha($c['recibida_en']) ?></td>
-                            <td><?= e($c['nombre']) ?></td>
-                            <td><?= $c['telefono'] ? '<a href="tel:' . e($c['telefono']) . '">' . e($c['telefono']) . '</a>' : '—' ?></td>
-                            <td><a href="mailto:<?= e($c['correo']) ?>"><?= e($c['correo']) ?></a></td>
-                            <td class="mensaje"><?= e($c['mensaje']) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
+            <?= avisoCotizacion($avisoCot, 'cotizar') ?>
+
+            <?php if (!$cotizaciones): ?>
+                <p class="vacio">No hay cotizaciones pendientes.</p>
+            <?php endif; ?>
+            <div class="cotizaciones">
+                <?php foreach ($cotizaciones as $c) tarjetaCotizacion($c, true, $avisoCot); ?>
             </div>
+
+            <details class="atendidas">
+                <summary>Atendidas recientes (<?= count($atendidas) ?>)</summary>
+                <div class="cotizaciones">
+                    <?php foreach ($atendidas as $c) tarjetaCotizacion($c, false, null); ?>
+                </div>
+            </details>
         </section>
 
         <section id="entregas">
             <h2>Por entregar</h2>
+            <?= avisoCotizacion($avisoCot, 'entregas') ?>
             <div class="tabla">
                 <table>
                     <thead><tr><th>Cliente</th><th>Trabajo</th><th>Fecha de entrega</th><th>Estado</th></tr></thead>
