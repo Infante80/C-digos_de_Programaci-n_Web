@@ -4,17 +4,8 @@ $cotizaciones = $entregas = $garantias = $materiales = [];
 $errorDatos = false;
 
 try {
-    $cfg = require '/srv/herreria_config/db.php';
-    $pdo = new PDO(
-        "mysql:host={$cfg['host']};dbname={$cfg['db']};charset=utf8mb4",
-        $cfg['user'],
-        $cfg['pass'],
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
+    require __DIR__ . '/conexion.php';
+    $pdo = conectar();
 
     $cotizaciones = $pdo->query(
         'SELECT nombre, correo, telefono, mensaje, recibida_en
@@ -33,7 +24,8 @@ try {
     )->fetchAll();
 
     $materiales = $pdo->query(
-        'SELECT nombre, cantidad, minimo, unidad FROM materiales ORDER BY nombre'
+        'SELECT id_mat, tipo_mat, calibre_mat, cant_mate, ubi_mat
+         FROM inventario_materiales ORDER BY tipo_mat, calibre_mat, id_mat'
     )->fetchAll();
 } catch (Throwable $e) {
     error_log('admin/datos.php: ' . $e->getMessage());

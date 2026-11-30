@@ -105,6 +105,38 @@
 .estado.alerta { color: #F0C36A; }
 .estado.mal    { color: #F29B8F; }
 
+/* Alta de materiales */
+.alta-material {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 24px;
+}
+
+.alta-material div { display: flex; flex-direction: column; gap: 6px; }
+
+.alta-material input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #77756F;
+  border-radius: 2px;
+  font: inherit;
+  background: var(--negro);
+  color: var(--plata);
+}
+
+.alta-material input[aria-invalid="true"] { border-color: #F29B8F; }
+
+.aviso {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--dorado);
+}
+
+.aviso p { margin: 0; }
+
 @media (max-width: 760px) {
   .resumen { grid-template-columns: 1fr 1fr; }
   nav .logo { font-size: 1.25rem; }

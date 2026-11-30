@@ -25,6 +25,13 @@ date_default_timezone_set('America/Mexico_City');
 
 require __DIR__ . '/datos.php';
 
+// Token CSRF para el formulario de materiales
+$_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+
+// Resultado del último alta de material: se muestra una sola vez
+$aviso = $_SESSION['aviso_material'] ?? null;
+unset($_SESSION['aviso_material']);
+
 // Escapa texto antes de ponerlo en el HTML
 function e(?string $texto): string {
     return htmlspecialchars($texto ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -33,11 +40,6 @@ function e(?string $texto): string {
 // Recibe una fecha de la BD ("2026-01-31") o "today"
 function fecha(?string $f): string {
     return $f === null ? '—' : (new DateTimeImmutable($f))->format('d/m/Y');
-}
-
-// 12.00 se muestra como 12; 2.50 como 2.5
-function numero(string $n): string {
-    return (string) (float) $n;
 }
 
 // Fila que se muestra cuando una tabla no tiene registros
@@ -70,7 +72,7 @@ function estadoGarantia(string $fin): string {
 
 $entregasSemana  = count(array_filter($entregas, fn($t) => diasPara($t['fecha_entrega']) <= 7));
 $porVencer       = count(array_filter($garantias, fn($g) => diasPara($g['garantia_hasta']) >= 0 && diasPara($g['garantia_hasta']) <= 30));
-$materialesBajos = count(array_filter($materiales, fn($m) => $m['cantidad'] <= $m['minimo']));
+$materialesAgotados = count(array_filter($materiales, fn($m) => (int) $m['cant_mate'] === 0));
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -111,7 +113,7 @@ $materialesBajos = count(array_filter($materiales, fn($m) => $m['cantidad'] <= $
             <li><a href="#cotizar"><b><?= count($cotizaciones) ?></b><span>Trabajos por cotizar</span></a></li>
             <li><a href="#entregas"><b><?= $entregasSemana ?></b><span>Entregas atrasadas o en 7 días</span></a></li>
             <li><a href="#garantias"><b><?= $porVencer ?></b><span>Garantías por vencer en 30 días</span></a></li>
-            <li><a href="#material"><b><?= $materialesBajos ?></b><span>Materiales por reponer</span></a></li>
+            <li><a href="#material"><b><?= $materialesAgotados ?></b><span>Materiales sin existencia</span></a></li>
         </ul>
 
         <section id="cotizar">
@@ -178,17 +180,46 @@ $materialesBajos = count(array_filter($materiales, fn($m) => $m['cantidad'] <= $
 
         <section id="material">
             <h2>Material</h2>
+
+            <?php if ($aviso): ?>
+                <div class="aviso" role="status">
+                    <p><?= e($aviso['mensaje']) ?></p>
+                    <?php foreach ($aviso['errores'] as $error): ?>
+                        <p><?= e($error) ?></p>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <form class="alta-material" method="post" action="materiales.php">
+                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                <?php foreach ([
+                    'tipo_mat'    => ['Tipo de material', 'type="text" maxlength="60" placeholder="PTR, lámina, solera"'],
+                    'calibre_mat' => ['Calibre', 'type="text" maxlength="20" placeholder="14, 18, 1/8&quot;"'],
+                    'cant_mate'   => ['Cantidad', 'type="number" min="0" max="999999" step="1" inputmode="numeric"'],
+                    'ubi_mat'     => ['Ubicación', 'type="text" maxlength="80" placeholder="Estante A"'],
+                ] as $nombre => [$titulo, $atributos]): ?>
+                    <div>
+                        <label for="<?= $nombre ?>"><?= $titulo ?></label>
+                        <input id="<?= $nombre ?>" name="<?= $nombre ?>" <?= $atributos ?> required
+                               value="<?= e($aviso['valores'][$nombre] ?? '') ?>"
+                               <?= isset($aviso['errores'][$nombre]) ? 'aria-invalid="true"' : '' ?>>
+                    </div>
+                <?php endforeach; ?>
+                <button type="submit" class="btn small">Agregar material</button>
+            </form>
+
             <div class="tabla">
                 <table>
-                    <thead><tr><th>Material</th><th>Existencia</th><th>Mínimo</th><th>Estado</th></tr></thead>
+                    <thead><tr><th>ID</th><th>Tipo</th><th>Calibre</th><th>Cantidad</th><th>Ubicación</th></tr></thead>
                     <tbody>
-                    <?= vacia($materiales, 4) ?>
+                    <?= vacia($materiales, 5) ?>
                     <?php foreach ($materiales as $m): ?>
                         <tr>
-                            <td><?= e($m['nombre']) ?></td>
-                            <td><?= numero($m['cantidad']) ?> <?= e($m['unidad']) ?></td>
-                            <td><?= numero($m['minimo']) ?> <?= e($m['unidad']) ?></td>
-                            <td><?= $m['cantidad'] <= $m['minimo'] ? etiqueta('mal', 'Reponer') : etiqueta('bien', 'Suficiente') ?></td>
+                            <td><?= (int) $m['id_mat'] ?></td>
+                            <td><?= e($m['tipo_mat']) ?></td>
+                            <td><?= e($m['calibre_mat']) ?></td>
+                            <td><?= (int) $m['cant_mate'] ?></td>
+                            <td><?= e($m['ubi_mat']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
