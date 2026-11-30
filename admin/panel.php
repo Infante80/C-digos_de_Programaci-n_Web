@@ -182,43 +182,57 @@ $materialesAgotados = count(array_filter($materiales, fn($m) => (int) $m['cant_m
             <h2>Material</h2>
 
             <?php if ($aviso): ?>
-                <div class="aviso" role="status">
+                <div class="aviso <?= !empty($aviso['ok']) ? 'es-ok' : 'es-error' ?>" role="status">
                     <p><?= e($aviso['mensaje']) ?></p>
-                    <?php foreach ($aviso['errores'] as $error): ?>
-                        <p><?= e($error) ?></p>
-                    <?php endforeach; ?>
+                    <?php if ($aviso['errores']): ?>
+                        <ul>
+                            <?php foreach ($aviso['errores'] as $error): ?>
+                                <li><?= e($error) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 
-            <form class="alta-material" method="post" action="materiales.php">
+            <form class="alta-material" method="post" action="materiales.php" aria-labelledby="alta-titulo">
                 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                <?php foreach ([
-                    'tipo_mat'    => ['Tipo de material', 'type="text" maxlength="60" placeholder="PTR, lámina, solera"'],
-                    'calibre_mat' => ['Calibre', 'type="text" maxlength="20" placeholder="14, 18, 1/8&quot;"'],
-                    'cant_mate'   => ['Cantidad', 'type="number" min="0" max="999999" step="1" inputmode="numeric"'],
-                    'ubi_mat'     => ['Ubicación', 'type="text" maxlength="80" placeholder="Estante A"'],
-                ] as $nombre => [$titulo, $atributos]): ?>
-                    <div>
-                        <label for="<?= $nombre ?>"><?= $titulo ?></label>
-                        <input id="<?= $nombre ?>" name="<?= $nombre ?>" <?= $atributos ?> required
-                               value="<?= e($aviso['valores'][$nombre] ?? '') ?>"
-                               <?= isset($aviso['errores'][$nombre]) ? 'aria-invalid="true"' : '' ?>>
-                    </div>
-                <?php endforeach; ?>
-                <button type="submit" class="btn small">Agregar material</button>
+                <header>
+                    <h3 id="alta-titulo">Nuevo material</h3>
+                    <p>Todos los campos son obligatorios. El ID se asigna solo.</p>
+                </header>
+                <div class="campos">
+                    <?php foreach ([
+                        'tipo_mat'    => ['Tipo de material', 'type="text" maxlength="60" placeholder="PTR, lámina, solera"'],
+                        'calibre_mat' => ['Calibre', 'type="text" maxlength="20" placeholder="14, 18, 1/8&quot;"'],
+                        'cant_mate'   => ['Cantidad', 'type="number" min="0" max="999999" step="1" inputmode="numeric" placeholder="0"'],
+                        'ubi_mat'     => ['Ubicación', 'type="text" maxlength="80" placeholder="Estante A"'],
+                    ] as $nombre => [$titulo, $atributos]): ?>
+                        <div class="campo">
+                            <label for="<?= $nombre ?>"><?= $titulo ?></label>
+                            <input id="<?= $nombre ?>" name="<?= $nombre ?>" <?= $atributos ?> required autocomplete="off"
+                                   value="<?= e($aviso['valores'][$nombre] ?? '') ?>"
+                                   <?= isset($aviso['errores'][$nombre]) ? 'aria-invalid="true"' : '' ?>>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <footer>
+                    <button type="submit" class="btn small">Agregar material</button>
+                </footer>
             </form>
 
             <div class="tabla">
-                <table>
-                    <thead><tr><th>ID</th><th>Tipo</th><th>Calibre</th><th>Cantidad</th><th>Ubicación</th></tr></thead>
+                <table class="inventario">
+                    <thead><tr><th>ID</th><th>Tipo</th><th>Calibre</th><th class="num">Cantidad</th><th>Ubicación</th></tr></thead>
                     <tbody>
-                    <?= vacia($materiales, 5) ?>
+                    <?php if (!$materiales): ?>
+                        <tr><td colspan="5" class="sin-datos">Aún no hay materiales registrados.</td></tr>
+                    <?php endif; ?>
                     <?php foreach ($materiales as $m): ?>
                         <tr>
-                            <td><?= (int) $m['id_mat'] ?></td>
-                            <td><?= e($m['tipo_mat']) ?></td>
+                            <td class="id">#<?= (int) $m['id_mat'] ?></td>
+                            <td class="tipo"><?= e($m['tipo_mat']) ?></td>
                             <td><?= e($m['calibre_mat']) ?></td>
-                            <td><?= (int) $m['cant_mate'] ?></td>
+                            <td class="num"><?= (int) $m['cant_mate'] === 0 ? etiqueta('mal', 'Agotado') : (int) $m['cant_mate'] ?></td>
                             <td><?= e($m['ubi_mat']) ?></td>
                         </tr>
                     <?php endforeach; ?>

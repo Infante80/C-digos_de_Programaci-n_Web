@@ -19,8 +19,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Guarda el resultado en la sesión y regresa al panel (recargar no repite el alta)
-function volver(string $mensaje, array $errores = [], array $valores = []): void {
-    $_SESSION['aviso_material'] = compact('mensaje', 'errores', 'valores');
+function volver(string $mensaje, array $errores = [], array $valores = [], bool $ok = false): void {
+    $_SESSION['aviso_material'] = compact('mensaje', 'errores', 'valores', 'ok');
     header('Location: panel.php#material', true, 303);
     exit;
 }
@@ -75,4 +75,4 @@ try {
     volver('No se pudo guardar el material.', [], $valores);
 }
 
-volver('Material guardado.');
+volver('Material guardado.', ok: true);
